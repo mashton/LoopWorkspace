@@ -1,0 +1,44 @@
+name: Retry Loop build
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 8-20/2 * * *'
+      timezone: America/New_York
+    - cron: '0,30 22-23,0-7 * * *'
+      timezone: America/New_York
+
+permissions:
+  actions: write
+
+concurrency: loop-build-retry-scheduler
+
+jobs:
+  dispatch:
+    if: vars.LOOP_RETRY_SINCE != ''
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.respository }}
+      RETRY_SINCE: ${{ vars.LOOP_RETRY_SINCE }}
+    steps:
+      - name: Dispatch only if idel and not yet successful
+        run: |
+          set -euo pipefail
+          workflow=build_loop.yml
+
+          runs=$(gh run list --workflow "$workflow" --branch main --limit 100 --json status)
+
+          if jq -e 'any(.[]; .status != "completed")' <<< "$runs" >/dev/null; then
+            echo "A build workflow is already queued or running."
+            exit 0"
+          fi
+
+          attempt=$(gh run list --workflow "$workflow" --branch main --event workflow_dispatch --created ">=$RETRY_SINCE" --limit 100 --json conclusion)
+
+          if jq -e 'any(.[]; .conclusion == "success")' <<< "$attempts" >/dev/null; then
+            echo "A build already succeeded since retries were enabled."
+            exit 0
+          fi
+
+          gh workflow run "$workflow" --ref main
