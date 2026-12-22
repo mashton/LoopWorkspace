@@ -25,20 +25,21 @@ jobs:
       - name: Dispatch only if idel and not yet successful
         run: |
           set -euo pipefail
+          repo="$GITHUB_REPOSITORY"
           workflow=build_loop.yml
 
-          runs=$(gh run list --repo mashton/PrivateLoopKit --workflow "$workflow" --branch main --limit 100 --json status)
+          active=$(gh run list --repo "$repo" --workflow "$workflow" --branch main --limit 100 --json status --jq "map(select(.status != \"completed\")) | length")
 
-          if jq -e 'any(.[]; .status != "completed")' <<< "$runs" >/dev/null; then
+          if [ "$active" -gt 0 ]; then
             echo "A build workflow is already queued or running."
             exit 0"
           fi
 
-          attempt=$(gh run list --repo mashton/PrivateLoopKit --workflow "$workflow" --branch main --event workflow_dispatch --created ">=$RETRY_SINCE" --limit 100 --json conclusion)
+          successes=$(gh run list --repo "$repo" --workflow "$workflow" --branch main --event workflow_dispatch --created ">=$RETRY_SINCE" --status success --limit 1 --json conclusion --jq length)
 
-          if jq -e 'any(.[]; .conclusion == "success")' <<< "$attempts" >/dev/null; then
+          if [ "$successes" -gt 0 ]; then
             echo "A build already succeeded since retries were enabled."
             exit 0
           fi
 
-          gh workflow run "$workflow" --repo mashton/PrivateLoopKit --ref main
+          gh workflow run "$workflow" --repo "$repo" --ref main
