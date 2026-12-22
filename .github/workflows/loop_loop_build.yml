@@ -27,18 +27,18 @@ jobs:
           set -euo pipefail
           workflow=build_loop.yml
 
-          runs=$(gh run list --workflow "$workflow" --branch main --limit 100 --json status)
+          runs=$(gh run list --repo mashton/PrivateLoopKit --workflow "$workflow" --branch main --limit 100 --json status)
 
           if jq -e 'any(.[]; .status != "completed")' <<< "$runs" >/dev/null; then
             echo "A build workflow is already queued or running."
             exit 0"
           fi
 
-          attempt=$(gh run list --workflow "$workflow" --branch main --event workflow_dispatch --created ">=$RETRY_SINCE" --limit 100 --json conclusion)
+          attempt=$(gh run list --repo mashton/PrivateLoopKit --workflow "$workflow" --branch main --event workflow_dispatch --created ">=$RETRY_SINCE" --limit 100 --json conclusion)
 
           if jq -e 'any(.[]; .conclusion == "success")' <<< "$attempts" >/dev/null; then
             echo "A build already succeeded since retries were enabled."
             exit 0
           fi
 
-          gh workflow run "$workflow" --ref main
+          gh workflow run "$workflow" --repo mashton/PrivateLoopKit --ref main
